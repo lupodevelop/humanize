@@ -756,10 +756,15 @@ pub fn list_locale(items: List(String), conj: String, oxford: Bool) -> String {
         False -> " and "
       }
   }
+  // Oxford comma only applies to 3+ items; for pairs always use the plain conjunction.
+  let pair_conj = case conj != "" {
+    True -> conj
+    False -> " and "
+  }
   case items {
     [] -> ""
     [a] -> a
-    [a, b] -> a <> resolved_conj <> b
+    [a, b] -> a <> pair_conj <> b
     _ -> join_with_conj(items, resolved_conj)
   }
 }

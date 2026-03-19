@@ -86,6 +86,13 @@ pub fn list_test() {
   assert humanize.list_with_ampersand(["a", "b", "c"]) == "a, b & c"
 }
 
+pub fn list_oxford_two_items_test() {
+  // Oxford comma must NOT add a leading comma when there are only 2 items
+  assert humanize.list_with_oxford(["a", "b"]) == "a and b"
+  assert humanize.list_with_oxford(["a"]) == "a"
+  assert humanize.list_with_oxford([]) == ""
+}
+
 pub fn percent_test() {
   assert humanize.percent(50) == "50%"
   assert humanize.percent_with(12, 1, humanize.Dot, False) == "12.0%"

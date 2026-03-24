@@ -31,12 +31,12 @@ pub fn number_with_opts_test() {
 }
 
 pub fn bytes_decimal_test() {
-  assert humanize.bytes_decimal(1024) == "1 KB"
+  assert humanize.bytes_decimal(1024) == "1.0 KB"
   assert humanize.bytes_decimal(1_536_000) == "1.5 MB"
 }
 
 pub fn bytes_binary_test() {
-  assert humanize.bytes_binary(1024) == "1 KiB"
+  assert humanize.bytes_binary(1024) == "1.0 KiB"
 }
 
 pub fn duration_test() {
@@ -142,22 +142,22 @@ pub fn percent_ratio_rounding_test() {
 
 pub fn large_bytes_decimal_test() {
   // 1 PB == 10^15
-  assert humanize.bytes_decimal(1_000_000_000_000_000) == "1 PB"
+  assert humanize.bytes_decimal(1_000_000_000_000_000) == "1.0 PB"
   // 1 EB == 10^18
-  assert humanize.bytes_decimal(1_000_000_000_000_000_000) == "1 EB"
+  assert humanize.bytes_decimal(1_000_000_000_000_000_000) == "1.0 EB"
   // 1 ZB == 10^21
-  assert humanize.bytes_decimal(1_000_000_000_000_000_000_000) == "1 ZB"
+  assert humanize.bytes_decimal(1_000_000_000_000_000_000_000) == "1.0 ZB"
   // 1 YB == 10^24
-  assert humanize.bytes_decimal(1_000_000_000_000_000_000_000_000) == "1 YB"
+  assert humanize.bytes_decimal(1_000_000_000_000_000_000_000_000) == "1.0 YB"
 }
 
 pub fn large_bytes_binary_test() {
   // 1 PiB == 1024^5
-  assert humanize.bytes_binary(1_125_899_906_842_624) == "1 PiB"
+  assert humanize.bytes_binary(1_125_899_906_842_624) == "1.0 PiB"
   // 1 ZiB == 1024^7
-  assert humanize.bytes_binary(1_180_591_620_717_411_303_424) == "1 ZiB"
+  assert humanize.bytes_binary(1_180_591_620_717_411_303_424) == "1.0 ZiB"
   // 1 YiB == 1024^8
-  assert humanize.bytes_binary(1_208_925_819_614_629_174_706_176) == "1 YiB"
+  assert humanize.bytes_binary(1_208_925_819_614_629_174_706_176) == "1.0 YiB"
 }
 
 pub fn make_locale_overrides_test() {
@@ -227,10 +227,10 @@ pub fn number_boundary_test() {
 
 pub fn bytes_boundary_test() {
   assert humanize.bytes_decimal(999) == "999 B"
-  assert humanize.bytes_decimal(1000) == "1 KB"
+  assert humanize.bytes_decimal(1000) == "1.0 KB"
   assert humanize.bytes_decimal(1500) == "1.5 KB"
   // rounding should promote into the next unit when appropriate
-  assert humanize.bytes_decimal(999_950) == "1 MB"
+  assert humanize.bytes_decimal(999_950) == "1.0 MB"
 }
 
 fn pow_int(base: Int, exp: Int) -> Int {
@@ -300,9 +300,16 @@ pub fn expected_bytes_decimal(n: Int) -> String {
   let whole = scaled2 / mul
   let frac = scaled2 % mul
 
-  case frac == 0 {
+  case denom == 1 {
+    // base unit "B": never show decimals
     True -> int.to_string(whole) <> " " <> unit
-    False -> int.to_string(whole) <> "." <> int.to_string(frac) <> " " <> unit
+    False ->
+      case frac == 0 {
+        // promoted units: always show the decimal, even when frac is 0
+        True -> int.to_string(whole) <> ".0 " <> unit
+        False ->
+          int.to_string(whole) <> "." <> int.to_string(frac) <> " " <> unit
+      }
   }
 }
 
@@ -395,6 +402,28 @@ pub fn locale_structure_test() {
       1,
     )
     == "in 1 hour"
+}
+
+pub fn negative_duration_test() {
+  assert humanize.duration(-120) == "-2 minutes"
+  assert humanize.duration(-1) == "-1 second"
+  assert humanize.duration(-3600) == "-1 hour"
+  assert humanize.duration(-86_400) == "-1 day"
+  assert humanize.duration_precise(-3600) == "-1 hour"
+  assert humanize.duration_precise(-{ 3600 + 120 }) == "-1 hour, 2 minutes"
+}
+
+pub fn number_trillion_test() {
+  assert humanize.number(1_000_000_000_000) == "1.0T"
+  assert humanize.number_with(1_500_000_000_000, 1, humanize.Dot) == "1.5T"
+  // rounding at B→T boundary
+  assert humanize.number_with(999_950_000_000, 1, humanize.Dot) == "1.0T"
+}
+
+pub fn number_safe_negative_decimals_test() {
+  // decimals <= 0 must not cause infinite recursion
+  assert humanize.number_with(1500, 0, humanize.Dot) == "2K"
+  assert humanize.percent_ratio(1, 2, 0, humanize.Dot) == "50%"
 }
 
 pub fn time_millis_wrapper_test() {

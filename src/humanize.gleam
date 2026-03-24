@@ -26,9 +26,9 @@ fn decimal_sep_from_sep(sep: DecimalSeparator) -> String {
 
 // internal tail‑recursive helper for pow10
 fn pow10_acc(n: Int, acc: Int) -> Int {
-  case n {
-    0 -> acc
-    _ -> pow10_acc(n - 1, acc * 10)
+  case n <= 0 {
+    True -> acc
+    False -> pow10_acc(n - 1, acc * 10)
   }
 }
 
@@ -89,32 +89,47 @@ pub fn number_with(n: Int, decimals: Int, sep: DecimalSeparator) -> String {
     }
   }
 
-  case abs >= 1_000_000_000 {
-    True -> format_scaled(abs, 1_000_000_000, "B", decimals, sep, sign)
+  case abs >= 1_000_000_000_000 {
+    True -> format_scaled(abs, 1_000_000_000_000, "T", decimals, sep, sign)
 
     False ->
-      case abs >= 1_000_000 {
+      case abs >= 1_000_000_000 {
         True -> {
           let mul = pow10(decimals)
-          let scaled = { abs * mul + 1_000_000 / 2 } / 1_000_000
+          let scaled = { abs * mul + 1_000_000_000 / 2 } / 1_000_000_000
           case scaled >= 1000 * mul {
-            True -> format_scaled(abs, 1_000_000_000, "B", decimals, sep, sign)
-            False -> format_scaled(abs, 1_000_000, "M", decimals, sep, sign)
+            True ->
+              format_scaled(abs, 1_000_000_000_000, "T", decimals, sep, sign)
+            False -> format_scaled(abs, 1_000_000_000, "B", decimals, sep, sign)
           }
         }
 
         False ->
-          case abs >= 1000 {
+          case abs >= 1_000_000 {
             True -> {
               let mul = pow10(decimals)
-              let scaled = { abs * mul + 1000 / 2 } / 1000
+              let scaled = { abs * mul + 1_000_000 / 2 } / 1_000_000
               case scaled >= 1000 * mul {
-                True -> format_scaled(abs, 1_000_000, "M", decimals, sep, sign)
-                False -> format_scaled(abs, 1000, "K", decimals, sep, sign)
+                True ->
+                  format_scaled(abs, 1_000_000_000, "B", decimals, sep, sign)
+                False -> format_scaled(abs, 1_000_000, "M", decimals, sep, sign)
               }
             }
 
-            False -> int.to_string(n)
+            False ->
+              case abs >= 1000 {
+                True -> {
+                  let mul = pow10(decimals)
+                  let scaled = { abs * mul + 1000 / 2 } / 1000
+                  case scaled >= 1000 * mul {
+                    True ->
+                      format_scaled(abs, 1_000_000, "M", decimals, sep, sign)
+                    False -> format_scaled(abs, 1000, "K", decimals, sep, sign)
+                  }
+                }
+
+                False -> int.to_string(n)
+              }
           }
       }
   }
@@ -151,9 +166,9 @@ pub fn bytes_binary(bytes: Int) -> String {
 
 // internal tail‑recursive helper for general integer powers
 fn pow_int_acc(base: Int, exp: Int, acc: Int) -> Int {
-  case exp {
-    0 -> acc
-    _ -> pow_int_acc(base, exp - 1, acc * base)
+  case exp <= 0 {
+    True -> acc
+    False -> pow_int_acc(base, exp - 1, acc * base)
   }
 }
 
@@ -523,33 +538,28 @@ fn bytes_with(
   let whole = scaled / mul
   let frac = scaled % mul
 
-  case decimals == 0 {
+  case decimals == 0 || denom == 1 {
     True -> sign <> int.to_string(whole) <> " " <> unit
 
-    False ->
-      case frac == 0 {
-        True -> sign <> int.to_string(whole) <> " " <> unit
-
-        False -> {
-          let frac_s = int.to_string(frac)
-          let frac_len = string.length(frac_s)
-          let frac_padded = case frac_len < decimals {
-            True -> {
-              let needed = decimals - frac_len
-              let zeros = repeat_string(needed, "0")
-              zeros <> frac_s
-            }
-
-            False -> frac_s
-          }
-          sign
-          <> int.to_string(whole)
-          <> decimal_sep_from_sep(sep)
-          <> frac_padded
-          <> " "
-          <> unit
+    False -> {
+      let frac_s = int.to_string(frac)
+      let frac_len = string.length(frac_s)
+      let frac_padded = case frac_len < decimals {
+        True -> {
+          let needed = decimals - frac_len
+          let zeros = repeat_string(needed, "0")
+          zeros <> frac_s
         }
+
+        False -> frac_s
       }
+      sign
+      <> int.to_string(whole)
+      <> decimal_sep_from_sep(sep)
+      <> frac_padded
+      <> " "
+      <> unit
+    }
   }
 }
 
@@ -641,18 +651,27 @@ pub fn percent_ratio(
 }
 
 /// Format a duration in seconds into a single largest unit description.
+/// Negative values are formatted with a leading "-".
 pub fn duration(seconds: Int) -> String {
-  case seconds < 60 {
+  let abs = case seconds < 0 {
+    True -> -seconds
+    False -> seconds
+  }
+  let sign = case seconds < 0 {
+    True -> "-"
+    False -> ""
+  }
+  let body = case abs < 60 {
     True ->
-      case seconds == 1 {
+      case abs == 1 {
         True -> "1 second"
-        False -> int.to_string(seconds) <> " seconds"
+        False -> int.to_string(abs) <> " seconds"
       }
 
     False ->
-      case seconds < 3600 {
+      case abs < 3600 {
         True -> {
-          let m = seconds / 60
+          let m = abs / 60
           case m == 1 {
             True -> "1 minute"
             False -> int.to_string(m) <> " minutes"
@@ -660,9 +679,9 @@ pub fn duration(seconds: Int) -> String {
         }
 
         False ->
-          case seconds < 86_400 {
+          case abs < 86_400 {
             True -> {
-              let h = seconds / 3600
+              let h = abs / 3600
               case h == 1 {
                 True -> "1 hour"
                 False -> int.to_string(h) <> " hours"
@@ -670,7 +689,7 @@ pub fn duration(seconds: Int) -> String {
             }
 
             False -> {
-              let d = seconds / 86_400
+              let d = abs / 86_400
               case d == 1 {
                 True -> "1 day"
                 False -> int.to_string(d) <> " days"
@@ -679,14 +698,24 @@ pub fn duration(seconds: Int) -> String {
           }
       }
   }
+  sign <> body
 }
 
 /// Precise duration with multiple units, joined by commas.
+/// Negative values are formatted with a leading "-".
 pub fn duration_precise(seconds: Int) -> String {
-  let d = seconds / 86_400
-  let h = { seconds % 86_400 } / 3600
-  let m = { seconds % 3600 } / 60
-  let s = seconds % 60
+  let abs = case seconds < 0 {
+    True -> -seconds
+    False -> seconds
+  }
+  let sign = case seconds < 0 {
+    True -> "-"
+    False -> ""
+  }
+  let d = abs / 86_400
+  let h = { abs % 86_400 } / 3600
+  let m = { abs % 3600 } / 60
+  let s = abs % 60
   let parts = []
   let parts = case d > 0 {
     True ->
@@ -726,7 +755,7 @@ pub fn duration_precise(seconds: Int) -> String {
   }
   case parts {
     [] -> "0 seconds"
-    _ -> join_strings(parts, ", ")
+    _ -> sign <> join_strings(parts, ", ")
   }
 }
 
